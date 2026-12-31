@@ -1,0 +1,38 @@
+# Draws the "snake eating my contribution graph" animation shown at the bottom of README.md.
+# Path in the repo: .github/workflows/snake.yml
+
+name: Generate contribution snake
+
+on:
+  schedule:
+    - cron: "0 */12 * * *"      # redraw every 12 hours so new contributions show up
+  workflow_dispatch:              # adds a "Run workflow" button on the Actions tab for a manual run
+  push:
+    branches: [main]              # also redraw whenever README changes are pushed to main
+
+permissions:
+  contents: write                 # lets the job push the generated SVGs to the "output" branch
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5            # the job normally finishes in under a minute; this stops a hung run
+
+    steps:
+      # Reads your public contribution calendar and renders two SVGs into dist/
+      - name: Generate snake SVGs
+        uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: ${{ github.repository_owner }}   # the account that owns this repo, i.e. you
+          outputs: |
+            dist/github-snake.svg
+            dist/github-snake-dark.svg?palette=github-dark
+
+      # Commits dist/ to a separate "output" branch, so the SVGs never clutter main
+      - name: Push SVGs to the output branch
+        uses: crazy-max/ghaction-github-pages@v5
+        with:
+          target_branch: output   # README.md loads the images from this branch
+          build_dir: dist         # the folder the previous step wrote to
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}          # built-in token, no setup needed
